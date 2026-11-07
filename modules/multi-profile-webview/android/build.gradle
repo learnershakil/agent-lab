@@ -1,0 +1,28 @@
+apply plugin: 'com.android.library'
+apply plugin: 'kotlin-android'
+apply plugin: 'expo-module-gradle-plugin'
+
+group = 'expo.modules.multiprofilewebview'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.multiprofilewebview"
+  compileSdkVersion project.hasProperty('compileSdkVersion') ? project.compileSdkVersion : 35
+
+  defaultConfig {
+    minSdkVersion project.hasProperty('minSdkVersion') ? project.minSdkVersion : 24
+    targetSdkVersion project.hasProperty('targetSdkVersion') ? project.targetSdkVersion : 35
+    versionCode 1
+    versionName "0.1.0"
+  }
+
+  lintOptions {
+    abortOnError false
+  }
+}
+
+dependencies {
+  implementation 'com.facebook.react:react-android'
+  implementation 'androidx.webkit:webkit:1.12.1'
+  implementation 'androidx.annotation:annotation:1.9.1'
+}

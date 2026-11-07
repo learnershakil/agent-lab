@@ -1,98 +1,172 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import React, { useState } from 'react';
+import {
+  View,
+  StyleSheet,
+  FlatList,
+  SafeAreaView,
+  ActivityIndicator,
+  Text,
+  RefreshControl,
+} from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useRouter } from 'expo-router';
+import { useProfiles } from '../context/ProfileContext';
+import { Header } from '../components/Header';
+import { ProfileCard } from '../components/ProfileCard';
+import { CreateProfileModal } from '../components/CreateProfileModal';
+import { ProfileManagementModal } from '../components/ProfileManagementModal';
+import { EmptyState } from '../components/EmptyState';
+import { CompatibilityNotice } from '../components/CompatibilityNotice';
+import { AgentProfile } from '../types/profile';
+import { Theme } from '../constants/theme';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+export default function DashboardScreen() {
+  const router = useRouter();
+  const {
+    profiles,
+    loading,
+    error,
+    isolationStatus,
+    createProfile,
+    renameProfile,
+    deleteProfile,
+    clearProfileData,
+    refreshProfiles,
+  } = useProfiles();
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+  const [createModalVisible, setCreateModalVisible] = useState(false);
+  const [selectedProfile, setSelectedProfile] = useState<AgentProfile | null>(null);
+  const [managementModalVisible, setManagementModalVisible] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleOpenProfile = (profile: AgentProfile) => {
+    router.push({
+      pathname: '/browser/[id]',
+      params: { id: profile.id },
+    });
+  };
+
+  const handleOpenActions = (profile: AgentProfile) => {
+    setSelectedProfile(profile);
+    setManagementModalVisible(true);
+  };
+
+  const handleCreateProfile = async (name: string) => {
+    const created = await createProfile(name);
+    // Automatically open Muse.ai inside the created profile
+    handleOpenProfile(created);
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refreshProfiles();
+    setRefreshing(false);
+  };
+
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar style="light" />
 
-export default function HomeScreen() {
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+      <Header
+        profileCount={profiles.length}
+        onAddPress={() => setCreateModalVisible(true)}
+        isIsolatedSupported={isolationStatus?.supported ?? true}
+      />
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
-
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
+      {isolationStatus && !isolationStatus.supported && (
+        <View style={styles.noticeContainer}>
+          <CompatibilityNotice
+            info={isolationStatus.info}
+            message={isolationStatus.message}
           />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
+        </View>
+      )}
 
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+      {loading && profiles.length === 0 ? (
+        <View style={styles.centerContainer}>
+          <ActivityIndicator size="large" color={Theme.colors.primary} />
+          <Text style={styles.loadingText}>Initializing Isolated Profiles...</Text>
+        </View>
+      ) : error ? (
+        <View style={styles.centerContainer}>
+          <Text style={styles.errorText}>Error: {error}</Text>
+        </View>
+      ) : profiles.length === 0 ? (
+        <EmptyState onCreatePress={() => setCreateModalVisible(true)} />
+      ) : (
+        <FlatList
+          data={profiles}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => (
+            <ProfileCard
+              profile={item}
+              onPress={handleOpenProfile}
+              onOpenActions={handleOpenActions}
+            />
+          )}
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={Theme.colors.primary}
+              colors={[Theme.colors.primary]}
+            />
+          }
+        />
+      )}
+
+      {/* Creation Modal */}
+      <CreateProfileModal
+        visible={createModalVisible}
+        onClose={() => setCreateModalVisible(false)}
+        onCreate={handleCreateProfile}
+        suggestedIndex={profiles.length + 1}
+      />
+
+      {/* Management Action Sheet (Rename, Clear Data, Delete) */}
+      <ProfileManagementModal
+        profile={selectedProfile}
+        visible={managementModalVisible}
+        onClose={() => {
+          setManagementModalVisible(false);
+          setSelectedProfile(null);
+        }}
+        onRename={renameProfile}
+        onClearData={clearProfileData}
+        onDelete={deleteProfile}
+      />
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
+    backgroundColor: Theme.colors.background,
   },
-  heroSection: {
+  noticeContainer: {
+    paddingTop: Theme.spacing.md,
+  },
+  listContent: {
+    paddingTop: Theme.spacing.md,
+    paddingBottom: Theme.spacing.xxxl,
+  },
+  centerContainer: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+    padding: Theme.spacing.xxl,
   },
-  title: {
+  loadingText: {
+    marginTop: Theme.spacing.md,
+    fontSize: 14,
+    color: Theme.colors.textSecondary,
+  },
+  errorText: {
+    fontSize: 14,
+    color: Theme.colors.danger,
     textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
   },
 });
