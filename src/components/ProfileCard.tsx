@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
   TouchableWithoutFeedback,
   Animated,
   Platform,
@@ -168,30 +167,21 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
                 </Text>
               </View>
 
-              <View style={styles.metaRow}>
-                <View style={styles.servicePill}>
-                  <Ionicons name="lock-closed" size={10} color={Theme.colors.primary} />
-                  <Text style={styles.serviceText}>Muse.ai</Text>
+              {profile.shortDescription && profile.shortDescription.trim() ? (
+                <Text style={styles.shortDescriptionText} numberOfLines={1}>
+                  {profile.shortDescription.trim()}
+                </Text>
+              ) : (
+                <View style={styles.metaRow}>
+                  <View style={styles.servicePill}>
+                    <Ionicons name="lock-closed" size={10} color={Theme.colors.primary} />
+                    <Text style={styles.serviceText}>Muse.ai</Text>
+                  </View>
+                  <Text style={styles.dot}>•</Text>
+                  <Text style={styles.lastActiveText}>{lastActiveText}</Text>
                 </View>
-                <Text style={styles.dot}>•</Text>
-                <Text style={styles.lastActiveText}>{lastActiveText}</Text>
-              </View>
+              )}
             </View>
-
-            <TouchableOpacity
-              style={styles.menuButton}
-              onPress={() => {
-                if (Platform.OS !== 'web') {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                }
-                onOpenActions(profile);
-              }}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              accessibilityRole="button"
-              accessibilityLabel={`Manage ${profile.name}`}
-            >
-              <Ionicons name="ellipsis-vertical" size={18} color={Theme.colors.textSecondary} />
-            </TouchableOpacity>
           </View>
 
           {isPressing && (
@@ -269,6 +259,12 @@ const styles = StyleSheet.create({
     color: Theme.colors.text,
     letterSpacing: -0.2,
   },
+  shortDescriptionText: {
+    fontSize: 13,
+    color: Theme.colors.textSecondary,
+    marginTop: 3,
+    fontWeight: '500',
+  },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -296,14 +292,6 @@ const styles = StyleSheet.create({
   lastActiveText: {
     fontSize: 12,
     color: Theme.colors.textMuted,
-  },
-  menuButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: Theme.spacing.xs,
   },
   holdBanner: {
     flexDirection: 'row',

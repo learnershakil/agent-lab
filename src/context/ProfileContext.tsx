@@ -9,8 +9,12 @@ interface ProfileContextType {
   loading: boolean;
   error: string | null;
   isolationStatus: IsolationService.IsolationStatus | null;
-  createProfile: (name: string) => Promise<AgentProfile>;
+  createProfile: (name: string, shortDescription?: string, description?: string) => Promise<AgentProfile>;
   renameProfile: (id: string, newName: string) => Promise<AgentProfile>;
+  updateProfileDetails: (
+    id: string,
+    updates: { name?: string; shortDescription?: string; description?: string }
+  ) => Promise<AgentProfile>;
   deleteProfile: (id: string) => Promise<void>;
   clearProfileData: (id: string) => Promise<void>;
   refreshProfiles: () => void;
@@ -60,13 +64,17 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
     };
   }, []);
 
-  const handleCreateProfile = async (name: string): Promise<AgentProfile> => {
+  const handleCreateProfile = async (
+    name: string,
+    shortDescription?: string,
+    description?: string
+  ): Promise<AgentProfile> => {
     if (!name || !name.trim()) {
       throw new Error('Profile name cannot be empty');
     }
 
     try {
-      const newProfile = StorageService.createProfile(name);
+      const newProfile = StorageService.createProfile(name, shortDescription, description);
       setProfiles((prev) => [...prev, newProfile]);
       setActiveProfile(newProfile);
       return newProfile;
@@ -76,22 +84,29 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
-  const handleRenameProfile = async (id: string, newName: string): Promise<AgentProfile> => {
-    if (!newName || !newName.trim()) {
+  const handleUpdateProfileDetails = async (
+    id: string,
+    updates: { name?: string; shortDescription?: string; description?: string }
+  ): Promise<AgentProfile> => {
+    if (updates.name !== undefined && !updates.name.trim()) {
       throw new Error('Profile name cannot be empty');
     }
 
     try {
-      const updated = StorageService.updateProfileName(id, newName);
+      const updated = StorageService.updateProfileDetails(id, updates);
       setProfiles((prev) => prev.map((p) => (p.id === id ? updated : p)));
       if (activeProfile?.id === id) {
         setActiveProfile(updated);
       }
       return updated;
     } catch (err: any) {
-      console.error('[ProfileContext] Error renaming profile:', err);
-      throw new Error(err?.message || 'Failed to rename profile');
+      console.error('[ProfileContext] Error updating profile details:', err);
+      throw new Error(err?.message || 'Failed to update profile details');
     }
+  };
+
+  const handleRenameProfile = async (id: string, newName: string): Promise<AgentProfile> => {
+    return handleUpdateProfileDetails(id, { name: newName });
   };
 
   const handleDeleteProfile = async (id: string): Promise<void> => {
@@ -147,6 +162,7 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
         isolationStatus,
         createProfile: handleCreateProfile,
         renameProfile: handleRenameProfile,
+        updateProfileDetails: handleUpdateProfileDetails,
         deleteProfile: handleDeleteProfile,
         clearProfileData: handleClearProfileData,
         refreshProfiles: loadData,

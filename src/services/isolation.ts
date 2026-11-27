@@ -26,8 +26,8 @@ export async function checkIsolationSupport(): Promise<IsolationStatus> {
       message: supported
         ? undefined
         : Platform.OS === 'android'
-        ? 'Android System WebView does not support multi-profile isolation. Please update Android System WebView via Google Play Store.'
-        : 'iOS 17 or higher is required for persistent multi-profile data stores.',
+          ? 'Android System WebView does not support multi-profile isolation. Please update Android System WebView via Google Play Store.'
+          : 'iOS 17 or higher is required for persistent multi-profile data stores.',
     };
   } catch (err: any) {
     return {

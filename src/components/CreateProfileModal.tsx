@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -17,18 +17,30 @@ import { Theme } from '../constants/theme';
 interface CreateProfileModalProps {
   visible: boolean;
   onClose: () => void;
-  onCreate: (name: string) => Promise<void>;
+  onCreate: (name: string, shortDescription?: string, description?: string) => Promise<void>;
   suggestedIndex?: number;
 }
 
 const CreateProfileForm: React.FC<{
   onClose: () => void;
-  onCreate: (name: string) => Promise<void>;
+  onCreate: (name: string, shortDescription?: string, description?: string) => Promise<void>;
   suggestedIndex: number;
 }> = ({ onClose, onCreate, suggestedIndex }) => {
   const [name, setName] = useState(`Agent ${suggestedIndex}`);
+  const [shortDescription, setShortDescription] = useState('');
+  const [description, setDescription] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const nameInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+
+  useEffect(() => {
+    // Only focus the name field once upon mounting the form
+    const timer = setTimeout(() => {
+      nameInputRef.current?.focus();
+    }, 150);
+    return () => clearTimeout(timer);
+  }, []);
 
   const handleSubmit = async () => {
     const trimmed = name.trim();
@@ -43,7 +55,11 @@ const CreateProfileForm: React.FC<{
       if (Platform.OS !== 'web') {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       }
-      await onCreate(trimmed);
+      await onCreate(
+        trimmed,
+        shortDescription.trim() || undefined,
+        description.trim() || undefined
+      );
       onClose();
     } catch (err: any) {
       setError(err?.message || 'Failed to create profile');
@@ -72,11 +88,7 @@ const CreateProfileForm: React.FC<{
         <Text style={styles.inputLabel}>PROFILE NAME</Text>
         <View style={[styles.inputWrapper, error ? styles.inputWrapperError : null]}>
           <TextInput
-            ref={(ref) => {
-              if (ref) {
-                setTimeout(() => ref.focus(), 150);
-              }
-            }}
+            ref={nameInputRef}
             style={styles.input}
             value={name}
             onChangeText={(text) => {
@@ -99,6 +111,47 @@ const CreateProfileForm: React.FC<{
               <Ionicons name="close-circle" size={18} color={Theme.colors.textMuted} />
             </TouchableOpacity>
           )}
+        </View>
+
+        <Text style={[styles.inputLabel, { marginTop: Theme.spacing.md }]}>
+          SHORT DESCRIPTION (OPTIONAL)
+        </Text>
+        <View style={styles.inputWrapper}>
+          <TextInput
+            style={styles.input}
+            value={shortDescription}
+            onChangeText={setShortDescription}
+            placeholder="e.g. Personal AI Assistant | Research & Management"
+            placeholderTextColor={Theme.colors.textMuted}
+            returnKeyType="next"
+            maxLength={80}
+          />
+          {shortDescription.length > 0 && (
+            <TouchableOpacity
+              onPress={() => setShortDescription('')}
+              style={styles.clearBtn}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Ionicons name="close-circle" size={18} color={Theme.colors.textMuted} />
+            </TouchableOpacity>
+          )}
+        </View>
+
+        <Text style={[styles.inputLabel, { marginTop: Theme.spacing.md }]}>
+          DETAILED DESCRIPTION (OPTIONAL)
+        </Text>
+        <View style={[styles.inputWrapper, styles.multilineWrapper]}>
+          <TextInput
+            style={[styles.input, styles.multilineInput]}
+            value={description}
+            onChangeText={setDescription}
+            placeholder="Detailed explanation of responsibilities, prompt instructions, or notes..."
+            placeholderTextColor={Theme.colors.textMuted}
+            multiline
+            numberOfLines={3}
+            textAlignVertical="top"
+            maxLength={500}
+          />
         </View>
 
         {error && (
@@ -266,6 +319,14 @@ const styles = StyleSheet.create({
     color: Theme.colors.text,
     fontSize: 16,
     fontWeight: '600',
+  },
+  multilineWrapper: {
+    paddingVertical: Theme.spacing.sm,
+  },
+  multilineInput: {
+    height: 72,
+    fontWeight: '400',
+    fontSize: 14,
   },
   clearBtn: {
     padding: 4,

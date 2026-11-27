@@ -3,12 +3,12 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   TouchableOpacity,
   BackHandler,
   Platform,
   Animated,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -24,6 +24,7 @@ import {
   CompatibilityErrorEvent,
 } from '../../../modules/multi-profile-webview';
 import { Theme, getAvatarColor } from '../../constants/theme';
+import { ALLOWED_MUSE_DOMAINS, ALLOWED_OAUTH_PROVIDERS } from '../../utils/security';
 
 export default function BrowserScreen() {
   const router = useRouter();
@@ -122,7 +123,7 @@ export default function BrowserScreen() {
 
   if (!profile) {
     return (
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         <View style={styles.errorContainer}>
           <Ionicons name="alert-circle-outline" size={48} color={Theme.colors.danger} />
           <Text style={styles.errorTitle}>Profile Not Found</Text>
@@ -143,7 +144,7 @@ export default function BrowserScreen() {
   });
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <StatusBar style="light" />
 
       {/* Top Header Bar */}
@@ -268,14 +269,7 @@ export default function BrowserScreen() {
             ref={webviewRef}
             profileName={profile.nativeStorageId}
             url="https://muse.ai"
-            allowedDomains={[
-              'muse.ai',
-              'www.muse.ai',
-              'accounts.google.com',
-              'appleid.apple.com',
-              'github.com',
-              'login.microsoftonline.com',
-            ]}
+            allowedDomains={[...ALLOWED_MUSE_DOMAINS, ...ALLOWED_OAUTH_PROVIDERS]}
             onNavigationStateChange={onNavigationStateChange}
             onLoadingProgress={onLoadingProgress}
             onError={onError}

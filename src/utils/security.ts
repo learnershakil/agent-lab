@@ -17,6 +17,11 @@ export const ALLOWED_OAUTH_PROVIDERS = [
   'appleid.apple.com',
   'github.com',
   'login.microsoftonline.com',
+  'auth.meta.com',
+  'meta.com',
+  'meta.ai',
+  'facebook.com',
+  'instagram.com',
 ];
 
 /**

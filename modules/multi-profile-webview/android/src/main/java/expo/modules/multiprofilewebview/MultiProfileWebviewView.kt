@@ -175,6 +175,19 @@ class MultiProfileWebviewView(context: Context, appContext: AppContext) : ExpoVi
         wv.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val uri = request?.url ?: return false
+                val scheme = uri.scheme?.lowercase() ?: ""
+
+                // Allow internal browser schemes (about:blank, data:, blob:, javascript:)
+                if (scheme == "about" || scheme == "data" || scheme == "blob" || scheme == "javascript") {
+                    return false
+                }
+
+                // Apply domain restrictions primarily to top-level main-frame navigation.
+                // Permit legitimate subresources, embedded iframes, tracking pixels, and scripts loaded by the page.
+                if (!request.isForMainFrame) {
+                    return false // Let WebView load subframes / embedded resources
+                }
+
                 val host = uri.host?.lowercase() ?: return true
 
                 if (isDomainAllowed(host)) {
@@ -239,13 +252,18 @@ class MultiProfileWebviewView(context: Context, appContext: AppContext) : ExpoVi
         if (host == "muse.ai" || host.endsWith(".muse.ai")) {
             return true
         }
-        // Common OAuth sign-in hosts for user login
+        // Common OAuth and identity sign-in hosts for user login (including Meta/Facebook/Instagram auth for Muse.ai)
         val standardOAuth = listOf(
             "accounts.google.com",
             "accounts.youtube.com",
             "appleid.apple.com",
             "github.com",
-            "login.microsoftonline.com"
+            "login.microsoftonline.com",
+            "auth.meta.com",
+            "meta.com",
+            "meta.ai",
+            "facebook.com",
+            "instagram.com"
         )
         for (oauth in standardOAuth) {
             if (host == oauth || host.endsWith(".$oauth")) {

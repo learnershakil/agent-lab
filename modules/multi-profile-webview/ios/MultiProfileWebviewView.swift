@@ -119,7 +119,18 @@ class MultiProfileWebviewView: ExpoView, WKNavigationDelegate, WKUIDelegate {
     if lower == "muse.ai" || lower.hasSuffix(".muse.ai") {
       return true
     }
-    let oauth = ["accounts.google.com", "appleid.apple.com", "github.com", "login.microsoftonline.com"]
+    let oauth = [
+      "accounts.google.com",
+      "accounts.youtube.com",
+      "appleid.apple.com",
+      "github.com",
+      "login.microsoftonline.com",
+      "auth.meta.com",
+      "meta.com",
+      "meta.ai",
+      "facebook.com",
+      "instagram.com"
+    ]
     for o in oauth {
       if lower == o || lower.hasSuffix("." + o) {
         return true
@@ -132,6 +143,12 @@ class MultiProfileWebviewView: ExpoView, WKNavigationDelegate, WKUIDelegate {
 
   func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
     guard let url = navigationAction.request.url, let host = url.host else {
+      decisionHandler(.allow)
+      return
+    }
+
+    // Permit legitimate subresources and subframes embedded inside the page
+    if let target = navigationAction.targetFrame, !target.isMainFrame {
       decisionHandler(.allow)
       return
     }

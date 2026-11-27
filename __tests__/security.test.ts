@@ -18,12 +18,20 @@ test('Security Domain Whitelist: allows verified OAuth login providers', () => {
   assert.equal(isAllowedDomain('https://appleid.apple.com/auth/authorize'), true);
   assert.equal(isAllowedDomain('github.com'), true);
   assert.equal(isAllowedDomain('https://github.com/login/oauth/authorize'), true);
+  assert.equal(isAllowedDomain('auth.meta.com'), true);
+  assert.equal(isAllowedDomain('https://auth.meta.com'), true);
+  assert.equal(isAllowedDomain('facebook.com'), true);
+  assert.equal(isAllowedDomain('www.facebook.com'), true);
+  assert.equal(isAllowedDomain('instagram.com'), true);
+  assert.equal(isAllowedDomain('www.instagram.com'), true);
+  assert.equal(isAllowedDomain('weblink.instagram.com'), true);
+  assert.equal(isAllowedDomain('https://weblink.instagram.com/?dl_source=weblink'), true);
 });
 
 test('Security Domain Whitelist: blocks unrelated websites and phishing attempts', () => {
   assert.equal(isAllowedDomain('google.com'), false);
-  assert.equal(isAllowedDomain('facebook.com'), false);
   assert.equal(isAllowedDomain('twitter.com'), false);
+  assert.equal(isAllowedDomain('amazon.com'), false);
   assert.equal(isAllowedDomain('evil.com'), false);
   assert.equal(isAllowedDomain('muse.ai.evil-attacker.com'), false);
   assert.equal(isAllowedDomain('https://phishing-muse.ai/login'), false);

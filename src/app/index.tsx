@@ -3,11 +3,11 @@ import {
   View,
   StyleSheet,
   FlatList,
-  SafeAreaView,
   ActivityIndicator,
   Text,
   RefreshControl,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
 import { useProfiles } from '../context/ProfileContext';
@@ -29,6 +29,7 @@ export default function DashboardScreen() {
     isolationStatus,
     createProfile,
     renameProfile,
+    updateProfileDetails,
     deleteProfile,
     clearProfileData,
     refreshProfiles,
@@ -51,8 +52,12 @@ export default function DashboardScreen() {
     setManagementModalVisible(true);
   };
 
-  const handleCreateProfile = async (name: string) => {
-    const created = await createProfile(name);
+  const handleCreateProfile = async (
+    name: string,
+    shortDescription?: string,
+    description?: string
+  ) => {
+    const created = await createProfile(name, shortDescription, description);
     // Automatically open Muse.ai inside the created profile
     handleOpenProfile(created);
   };
@@ -64,7 +69,7 @@ export default function DashboardScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <StatusBar style="light" />
 
       <Header
@@ -125,7 +130,7 @@ export default function DashboardScreen() {
         suggestedIndex={profiles.length + 1}
       />
 
-      {/* Management Action Sheet (Rename, Clear Data, Delete) */}
+      {/* Management Action Sheet (Rename, Edit Details, Clear Data, Delete) */}
       <ProfileManagementModal
         profile={selectedProfile}
         visible={managementModalVisible}
@@ -134,6 +139,7 @@ export default function DashboardScreen() {
           setSelectedProfile(null);
         }}
         onRename={renameProfile}
+        onUpdateDetails={updateProfileDetails}
         onClearData={clearProfileData}
         onDelete={deleteProfile}
       />

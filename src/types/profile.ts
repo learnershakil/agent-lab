@@ -1,6 +1,8 @@
 export interface AgentProfile {
   id: string;
   name: string;
+  shortDescription?: string;
+  description?: string;
   nativeStorageId: string;
   createdAt: number;
   updatedAt: number;

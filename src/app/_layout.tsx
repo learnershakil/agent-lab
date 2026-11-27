@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ProfileProvider } from '../context/ProfileContext';
 import { Theme } from '../constants/theme';
 
@@ -13,22 +14,25 @@ export default function RootLayout() {
   }, []);
 
   return (
-    <ProfileProvider>
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: Theme.colors.background },
-          animation: 'slide_from_right',
-        }}
-      >
-        <Stack.Screen name="index" />
-        <Stack.Screen
-          name="browser/[id]"
-          options={{
-            gestureEnabled: true,
+    <SafeAreaProvider>
+      <ProfileProvider>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: Theme.colors.background },
+            animation: 'slide_from_right',
           }}
-        />
-      </Stack>
-    </ProfileProvider>
+        >
+          <Stack.Screen name="index" />
+          <Stack.Screen
+            name="browser/[id]"
+            options={{
+              gestureEnabled: true,
+            }}
+          />
+        </Stack>
+      </ProfileProvider>
+    </SafeAreaProvider>
   );
 }
+
