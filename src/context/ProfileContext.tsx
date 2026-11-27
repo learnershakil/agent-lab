@@ -1,22 +1,29 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { AgentProfile } from '../types/profile';
+import { AgentProfile, AppSettings } from '../types/profile';
 import * as StorageService from '../services/storage';
 import * as IsolationService from '../services/isolation';
+import { DEFAULT_AGENT_URL } from '../utils/security';
 
 interface ProfileContextType {
   profiles: AgentProfile[];
   activeProfile: AgentProfile | null;
+  settings: AppSettings;
   loading: boolean;
   error: string | null;
   isolationStatus: IsolationService.IsolationStatus | null;
-  createProfile: (name: string, shortDescription?: string, description?: string) => Promise<AgentProfile>;
-  renameProfile: (id: string, newName: string) => Promise<AgentProfile>;
+  createProfile: (
+    name: string,
+    shortDescription?: string,
+    avatarUri?: string
+  ) => Promise<AgentProfile>;
   updateProfileDetails: (
     id: string,
-    updates: { name?: string; shortDescription?: string; description?: string }
+    updates: { name?: string; shortDescription?: string; avatarUri?: string | null }
   ) => Promise<AgentProfile>;
+  updateSettings: (updates: Partial<AppSettings>) => AppSettings;
   deleteProfile: (id: string) => Promise<void>;
   clearProfileData: (id: string) => Promise<void>;
+  clearAllSessions: () => Promise<void>;
   refreshProfiles: () => void;
   setActiveProfileById: (id: string | null) => void;
 }
@@ -27,9 +34,16 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [profiles, setProfiles] = useState<AgentProfile[]>(() => {
     try {
       return StorageService.getAllProfiles();
-    } catch (e: any) {
-      console.warn('[ProfileContext] Error initializing profiles:', e);
+    } catch {
       return [];
+    }
+  });
+
+  const [settings, setSettings] = useState<AppSettings>(() => {
+    try {
+      return StorageService.getAppSettings();
+    } catch {
+      return { defaultUrl: DEFAULT_AGENT_URL, strictSandbox: true };
     }
   });
 
@@ -42,10 +56,9 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
     try {
       setLoading(true);
       setError(null);
-      const list = StorageService.getAllProfiles();
-      setProfiles(list);
+      setProfiles(StorageService.getAllProfiles());
+      setSettings(StorageService.getAppSettings());
     } catch (err: any) {
-      console.error('[ProfileContext] Error loading profiles:', err);
       setError(err?.message || 'Failed to load profiles');
     } finally {
       setLoading(false);
@@ -55,9 +68,7 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     let mounted = true;
     IsolationService.checkIsolationSupport().then((status) => {
-      if (mounted) {
-        setIsolationStatus(status);
-      }
+      if (mounted) setIsolationStatus(status);
     });
     return () => {
       mounted = false;
@@ -67,104 +78,88 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const handleCreateProfile = async (
     name: string,
     shortDescription?: string,
-    description?: string
+    avatarUri?: string
   ): Promise<AgentProfile> => {
-    if (!name || !name.trim()) {
-      throw new Error('Profile name cannot be empty');
-    }
-
-    try {
-      const newProfile = StorageService.createProfile(name, shortDescription, description);
-      setProfiles((prev) => [...prev, newProfile]);
-      setActiveProfile(newProfile);
-      return newProfile;
-    } catch (err: any) {
-      console.error('[ProfileContext] Error creating profile:', err);
-      throw new Error(err?.message || 'Failed to create profile');
-    }
+    if (!name.trim()) throw new Error('Profile name cannot be empty');
+    const newProfile = StorageService.createProfile(name, shortDescription, avatarUri);
+    setProfiles((prev) => [...prev, newProfile]);
+    setActiveProfile(newProfile);
+    return newProfile;
   };
 
   const handleUpdateProfileDetails = async (
     id: string,
-    updates: { name?: string; shortDescription?: string; description?: string }
+    updates: { name?: string; shortDescription?: string; avatarUri?: string | null }
   ): Promise<AgentProfile> => {
     if (updates.name !== undefined && !updates.name.trim()) {
       throw new Error('Profile name cannot be empty');
     }
-
-    try {
-      const updated = StorageService.updateProfileDetails(id, updates);
-      setProfiles((prev) => prev.map((p) => (p.id === id ? updated : p)));
-      if (activeProfile?.id === id) {
-        setActiveProfile(updated);
-      }
-      return updated;
-    } catch (err: any) {
-      console.error('[ProfileContext] Error updating profile details:', err);
-      throw new Error(err?.message || 'Failed to update profile details');
-    }
+    const updated = StorageService.updateProfileDetails(id, updates);
+    setProfiles((prev) => prev.map((p) => (p.id === id ? updated : p)));
+    if (activeProfile?.id === id) setActiveProfile(updated);
+    return updated;
   };
 
-  const handleRenameProfile = async (id: string, newName: string): Promise<AgentProfile> => {
-    return handleUpdateProfileDetails(id, { name: newName });
+  const handleUpdateSettings = (updates: Partial<AppSettings>): AppSettings => {
+    const updated = StorageService.updateAppSettings(updates);
+    setSettings(updated);
+    return updated;
   };
 
   const handleDeleteProfile = async (id: string): Promise<void> => {
     const target = profiles.find((p) => p.id === id);
     if (!target) return;
-
-    try {
-      await IsolationService.deleteProfileNative(target.nativeStorageId);
-      StorageService.deleteProfile(id);
-      setProfiles((prev) => prev.filter((p) => p.id !== id));
-      if (activeProfile?.id === id) {
-        setActiveProfile(null);
-      }
-    } catch (err: any) {
-      console.error('[ProfileContext] Error deleting profile:', err);
-      throw new Error(err?.message || 'Failed to delete profile');
-    }
+    await IsolationService.deleteProfileNative(target.nativeStorageId);
+    StorageService.deleteProfile(id);
+    setProfiles((prev) => prev.filter((p) => p.id !== id));
+    if (activeProfile?.id === id) setActiveProfile(null);
   };
 
   const handleClearProfileData = async (id: string): Promise<void> => {
     const target = profiles.find((p) => p.id === id);
     if (!target) return;
-
-    try {
-      await IsolationService.clearProfileDataNative(target.nativeStorageId);
-      StorageService.updateProfileLastOpened(id);
-      loadData();
-    } catch (err: any) {
-      console.error('[ProfileContext] Error clearing profile data:', err);
-      throw new Error(err?.message || 'Failed to clear profile data');
-    }
+    await IsolationService.clearProfileDataNative(target.nativeStorageId);
+    StorageService.updateProfileLastOpened(id);
+    loadData();
   };
 
-  const setActiveProfileById = (id: string | null) => {
-    if (!id) {
-      setActiveProfile(null);
-      return;
-    }
-    const found = profiles.find((p) => p.id === id) || StorageService.getProfileById(id);
-    if (found) {
-      StorageService.updateProfileLastOpened(found.id);
-      setActiveProfile(found);
-    }
+  const handleClearAllSessions = async (): Promise<void> => {
+    await Promise.all(
+      profiles.map((p) => IsolationService.clearProfileDataNative(p.nativeStorageId))
+    );
+    loadData();
   };
+
+  const setActiveProfileById = useCallback(
+    (id: string | null) => {
+      if (!id) {
+        setActiveProfile(null);
+        return;
+      }
+      const found = profiles.find((p) => p.id === id) || StorageService.getProfileById(id);
+      if (found) {
+        StorageService.updateProfileLastOpened(found.id);
+        setActiveProfile(found);
+      }
+    },
+    [profiles]
+  );
 
   return (
     <ProfileContext.Provider
       value={{
         profiles,
         activeProfile,
+        settings,
         loading,
         error,
         isolationStatus,
         createProfile: handleCreateProfile,
-        renameProfile: handleRenameProfile,
         updateProfileDetails: handleUpdateProfileDetails,
+        updateSettings: handleUpdateSettings,
         deleteProfile: handleDeleteProfile,
         clearProfileData: handleClearProfileData,
+        clearAllSessions: handleClearAllSessions,
         refreshProfiles: loadData,
         setActiveProfileById,
       }}
@@ -174,10 +169,8 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 };
 
-export const useProfiles = (): ProfileContextType => {
-  const context = useContext(ProfileContext);
-  if (!context) {
-    throw new Error('useProfiles must be used within a ProfileProvider');
-  }
-  return context;
-};
+export function useProfiles(): ProfileContextType {
+  const ctx = useContext(ProfileContext);
+  if (!ctx) throw new Error('useProfiles must be used within a ProfileProvider');
+  return ctx;
+}

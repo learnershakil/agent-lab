@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Theme } from '../constants/theme';
@@ -18,49 +19,46 @@ export const EmptyState: React.FC<EmptyStateProps> = ({ onCreatePress }) => {
 
   return (
     <View style={styles.container}>
-      {/* Visual illustration badge */}
-      <View style={styles.iconRingOuter}>
-        <View style={styles.iconRingInner}>
-          <Ionicons name="hardware-chip-outline" size={48} color={Theme.colors.primary} />
-        </View>
-      </View>
+      <LinearGradient
+        colors={Theme.gradients.hero}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.iconBadge}
+      >
+        <Ionicons name="hardware-chip-outline" size={44} color={Theme.colors.accent} />
+      </LinearGradient>
 
-      <Text style={styles.title}>No AI Profiles Yet</Text>
+      <Text style={styles.title}>No Agents Yet</Text>
       <Text style={styles.desc}>
-        Agents Lab gives each Muse.ai account its own isolated native browser container, cookies, and session data.
+        Create isolated browser profiles so every agent maintains its own cookies, storage, and login session.
       </Text>
 
-      {/* Highlights */}
       <View style={styles.featuresList}>
         <View style={styles.featureItem}>
           <View style={styles.featureIcon}>
-            <Ionicons name="lock-closed" size={14} color={Theme.colors.success} />
+            <Ionicons name="lock-closed" size={14} color={Theme.colors.primaryLight} />
           </View>
-          <Text style={styles.featureText}>Strictly Sandboxed Browser Sessions</Text>
+          <Text style={styles.featureText}>Independent Sandboxed Sessions</Text>
         </View>
 
         <View style={styles.featureItem}>
           <View style={styles.featureIcon}>
             <Ionicons name="swap-horizontal" size={14} color={Theme.colors.primary} />
           </View>
-          <Text style={styles.featureText}>Switch Accounts Instantly Without Re-logging</Text>
+          <Text style={styles.featureText}>Switch Agents Instantly Without Re-logging</Text>
         </View>
 
         <View style={styles.featureItem}>
           <View style={styles.featureIcon}>
-            <Ionicons name="shield-checkmark" size={14} color={Theme.colors.accent} />
+            <Ionicons name="options-outline" size={14} color={Theme.colors.accent} />
           </View>
-          <Text style={styles.featureText}>Persistent Local Device Storage</Text>
+          <Text style={styles.featureText}>Hold “Agents Lab” 3s for URL & App Settings</Text>
         </View>
       </View>
 
-      <TouchableOpacity
-        style={styles.createButton}
-        onPress={handlePress}
-        activeOpacity={0.8}
-      >
+      <TouchableOpacity style={styles.createButton} onPress={handlePress} activeOpacity={0.85}>
         <Ionicons name="add-circle" size={20} color={Theme.colors.background} />
-        <Text style={styles.createButtonText}>Create First Agent Profile</Text>
+        <Text style={styles.createButtonText}>Create First Agent</Text>
       </TouchableOpacity>
     </View>
   );
@@ -73,24 +71,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: Theme.spacing.xxl,
     paddingVertical: Theme.spacing.xxxl,
   },
-  iconRingOuter: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    backgroundColor: 'rgba(56, 189, 248, 0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(56, 189, 248, 0.2)',
+  iconBadge: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: Theme.spacing.xl,
-  },
-  iconRingInner: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: 'rgba(56, 189, 248, 0.15)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: Theme.colors.primaryBorder,
   },
   title: {
     fontSize: 22,
@@ -105,7 +94,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: Theme.spacing.xl,
-    maxWidth: 340,
+    maxWidth: 330,
   },
   featuresList: {
     width: '100%',
@@ -141,18 +130,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: Theme.colors.primary,
+    backgroundColor: Theme.colors.accent,
     paddingVertical: 14,
     paddingHorizontal: Theme.spacing.xxl,
-    borderRadius: Theme.borderRadius.lg,
-    shadowColor: Theme.colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    elevation: 6,
+    borderRadius: Theme.borderRadius.full,
+    elevation: 4,
   },
   createButtonText: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     color: Theme.colors.background,
   },

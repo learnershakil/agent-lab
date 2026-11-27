@@ -2,16 +2,17 @@ export interface AgentProfile {
   id: string;
   name: string;
   shortDescription?: string;
-  description?: string;
+  avatarUri?: string;
   nativeStorageId: string;
   createdAt: number;
   updatedAt: number;
   lastOpenedAt?: number;
 }
 
-export type ProfileActionType = 'rename' | 'clear' | 'delete';
-
-export interface ProfileActionState {
-  profile: AgentProfile;
-  action: ProfileActionType;
+export interface AppSettings {
+  defaultUrl: string;
+  appIconUri?: string;
+  strictSandbox: boolean;
 }
+
+export type ProfileActionType = 'edit' | 'clear' | 'delete';

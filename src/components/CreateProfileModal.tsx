@@ -3,49 +3,59 @@ import {
   View,
   Text,
   TextInput,
+  Image,
   StyleSheet,
   Modal,
   TouchableOpacity,
   KeyboardAvoidingView,
+  ScrollView,
   Platform,
   ActivityIndicator,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Theme } from '../constants/theme';
+import { pickSquareImageFromGallery } from '../utils/media';
 
 interface CreateProfileModalProps {
   visible: boolean;
   onClose: () => void;
-  onCreate: (name: string, shortDescription?: string, description?: string) => Promise<void>;
+  onCreate: (name: string, shortDescription?: string, avatarUri?: string) => Promise<void>;
   suggestedIndex?: number;
 }
 
 const CreateProfileForm: React.FC<{
   onClose: () => void;
-  onCreate: (name: string, shortDescription?: string, description?: string) => Promise<void>;
+  onCreate: (name: string, shortDescription?: string, avatarUri?: string) => Promise<void>;
   suggestedIndex: number;
 }> = ({ onClose, onCreate, suggestedIndex }) => {
   const [name, setName] = useState(`Agent ${suggestedIndex}`);
   const [shortDescription, setShortDescription] = useState('');
-  const [description, setDescription] = useState('');
+  const [avatarUri, setAvatarUri] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const nameInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   useEffect(() => {
-    // Only focus the name field once upon mounting the form
-    const timer = setTimeout(() => {
-      nameInputRef.current?.focus();
-    }, 150);
+    const timer = setTimeout(() => nameInputRef.current?.focus(), 180);
     return () => clearTimeout(timer);
   }, []);
+
+  const handlePickAvatar = async () => {
+    try {
+      const uri = await pickSquareImageFromGallery('avatar');
+      if (uri) setAvatarUri(uri);
+    } catch (err: any) {
+      setError(err?.message || 'Unable to select image from gallery');
+    }
+  };
 
   const handleSubmit = async () => {
     const trimmed = name.trim();
     if (!trimmed) {
-      setError('Please enter a profile name');
+      setError('Please enter an agent name');
       return;
     }
 
@@ -55,14 +65,10 @@ const CreateProfileForm: React.FC<{
       if (Platform.OS !== 'web') {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       }
-      await onCreate(
-        trimmed,
-        shortDescription.trim() || undefined,
-        description.trim() || undefined
-      );
+      await onCreate(trimmed, shortDescription.trim() || undefined, avatarUri);
       onClose();
     } catch (err: any) {
-      setError(err?.message || 'Failed to create profile');
+      setError(err?.message || 'Failed to create agent');
     } finally {
       setLoading(false);
     }
@@ -70,22 +76,45 @@ const CreateProfileForm: React.FC<{
 
   return (
     <View style={styles.dialog}>
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.iconCircle}>
-          <Ionicons name="finger-print" size={24} color={Theme.colors.primary} />
-        </View>
+      <LinearGradient
+        colors={Theme.gradients.hero}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.headerBanner}
+      >
+        <TouchableOpacity style={styles.avatarPicker} onPress={handlePickAvatar} activeOpacity={0.8}>
+          {avatarUri ? (
+            <Image source={{ uri: avatarUri }} style={styles.avatarPreview} />
+          ) : (
+            <Ionicons name="image-outline" size={24} color={Theme.colors.accent} />
+          )}
+          <View style={styles.avatarEditBadge}>
+            <Ionicons name="camera" size={11} color={Theme.colors.background} />
+          </View>
+        </TouchableOpacity>
+
         <View style={styles.headerTextContainer}>
           <Text style={styles.title}>New Agent Profile</Text>
-          <Text style={styles.subtitle}>
-            Creates an independent, isolated browser container for Muse.ai.
-          </Text>
+          <Text style={styles.subtitle}>Isolated cookies, storage, and login session.</Text>
         </View>
-      </View>
+      </LinearGradient>
 
-      {/* Form */}
       <View style={styles.body}>
-        <Text style={styles.inputLabel}>PROFILE NAME</Text>
+        <View style={styles.avatarActionRow}>
+          <TouchableOpacity onPress={handlePickAvatar} style={styles.galleryButton}>
+            <Ionicons name="images-outline" size={14} color={Theme.colors.primaryLight} />
+            <Text style={styles.galleryButtonText}>
+              {avatarUri ? 'Change Avatar' : 'Choose Avatar from Gallery'}
+            </Text>
+          </TouchableOpacity>
+          {avatarUri && (
+            <TouchableOpacity onPress={() => setAvatarUri(undefined)}>
+              <Text style={styles.removeAvatarText}>Remove</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+
+        <Text style={styles.inputLabel}>AGENT NAME</Text>
         <View style={[styles.inputWrapper, error ? styles.inputWrapperError : null]}>
           <TextInput
             ref={nameInputRef}
@@ -98,8 +127,7 @@ const CreateProfileForm: React.FC<{
             placeholder="e.g. Agent 1, Research, Work"
             placeholderTextColor={Theme.colors.textMuted}
             autoCapitalize="words"
-            returnKeyType="done"
-            onSubmitEditing={handleSubmit}
+            returnKeyType="next"
             maxLength={40}
           />
           {name.length > 0 && (
@@ -121,9 +149,10 @@ const CreateProfileForm: React.FC<{
             style={styles.input}
             value={shortDescription}
             onChangeText={setShortDescription}
-            placeholder="e.g. Personal AI Assistant | Research & Management"
+            placeholder="e.g. Personal AI Assistant | Research"
             placeholderTextColor={Theme.colors.textMuted}
-            returnKeyType="next"
+            returnKeyType="done"
+            onSubmitEditing={handleSubmit}
             maxLength={80}
           />
           {shortDescription.length > 0 && (
@@ -137,23 +166,6 @@ const CreateProfileForm: React.FC<{
           )}
         </View>
 
-        <Text style={[styles.inputLabel, { marginTop: Theme.spacing.md }]}>
-          DETAILED DESCRIPTION (OPTIONAL)
-        </Text>
-        <View style={[styles.inputWrapper, styles.multilineWrapper]}>
-          <TextInput
-            style={[styles.input, styles.multilineInput]}
-            value={description}
-            onChangeText={setDescription}
-            placeholder="Detailed explanation of responsibilities, prompt instructions, or notes..."
-            placeholderTextColor={Theme.colors.textMuted}
-            multiline
-            numberOfLines={3}
-            textAlignVertical="top"
-            maxLength={500}
-          />
-        </View>
-
         {error && (
           <View style={styles.errorRow}>
             <Ionicons name="alert-circle" size={14} color={Theme.colors.danger} />
@@ -161,40 +173,32 @@ const CreateProfileForm: React.FC<{
           </View>
         )}
 
-        <View style={styles.securityPill}>
-          <Ionicons name="shield-checkmark" size={14} color={Theme.colors.success} />
-          <Text style={styles.securityText}>
-            Cookies, LocalStorage & Cache will be completely sandboxed.
-          </Text>
+        <View style={styles.actions}>
+          <TouchableOpacity
+            style={styles.cancelButton}
+            onPress={onClose}
+            disabled={loading}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.cancelText}>Cancel</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.createButton, (!name.trim() || loading) && styles.createButtonDisabled]}
+            onPress={handleSubmit}
+            disabled={!name.trim() || loading}
+            activeOpacity={0.85}
+          >
+            {loading ? (
+              <ActivityIndicator size="small" color={Theme.colors.background} />
+            ) : (
+              <>
+                <Text style={styles.createText}>Create & Open</Text>
+                <Ionicons name="arrow-forward" size={16} color={Theme.colors.background} />
+              </>
+            )}
+          </TouchableOpacity>
         </View>
-      </View>
-
-      {/* Actions */}
-      <View style={styles.actions}>
-        <TouchableOpacity
-          style={styles.cancelButton}
-          onPress={onClose}
-          disabled={loading}
-          activeOpacity={0.7}
-        >
-          <Text style={styles.cancelText}>Cancel</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.createButton, (!name.trim() || loading) && styles.createButtonDisabled]}
-          onPress={handleSubmit}
-          disabled={!name.trim() || loading}
-          activeOpacity={0.8}
-        >
-          {loading ? (
-            <ActivityIndicator size="small" color={Theme.colors.background} />
-          ) : (
-            <>
-              <Text style={styles.createText}>Create & Open</Text>
-              <Ionicons name="arrow-forward" size={16} color={Theme.colors.background} />
-            </>
-          )}
-        </TouchableOpacity>
       </View>
     </View>
   );
@@ -209,27 +213,23 @@ export const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
   if (!visible) return null;
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-    >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.overlay}
-      >
-        <TouchableOpacity
-          style={styles.backdrop}
-          activeOpacity={1}
-          onPress={onClose}
-        />
-        <CreateProfileForm
-          key={`create_form_${suggestedIndex}`}
-          onClose={onClose}
-          onCreate={onCreate}
-          suggestedIndex={suggestedIndex}
-        />
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior="padding" style={styles.overlay}>
+        <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
+        <ScrollView
+          style={styles.scrollWrapper}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          bounces={false}
+          showsVerticalScrollIndicator={false}
+        >
+          <CreateProfileForm
+            key={`create_form_${suggestedIndex}`}
+            onClose={onClose}
+            onCreate={onCreate}
+            suggestedIndex={suggestedIndex}
+          />
+        </ScrollView>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -239,12 +239,18 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: Theme.colors.overlay,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: Theme.spacing.lg,
   },
   backdrop: {
     ...StyleSheet.absoluteFill,
+  },
+  scrollWrapper: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: Theme.spacing.lg,
   },
   dialog: {
     width: '100%',
@@ -252,47 +258,85 @@ const styles = StyleSheet.create({
     backgroundColor: Theme.colors.surface,
     borderRadius: Theme.borderRadius.xl,
     borderWidth: 1,
-    borderColor: Theme.colors.surfaceBorder,
-    padding: Theme.spacing.xl,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.5,
-    shadowRadius: 20,
+    borderColor: Theme.colors.primaryBorder,
+    overflow: 'hidden',
     elevation: 10,
   },
-  header: {
+  headerBanner: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: Theme.spacing.md,
-    marginBottom: Theme.spacing.lg,
+    padding: Theme.spacing.lg,
   },
-  iconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(56, 189, 248, 0.12)',
+  avatarPicker: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.35)',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(56, 189, 248, 0.25)',
+  },
+  avatarPreview: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+  },
+  avatarEditBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: Theme.colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerTextContainer: {
     flex: 1,
   },
   title: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '800',
     color: Theme.colors.text,
     letterSpacing: -0.3,
   },
   subtitle: {
-    fontSize: 13,
-    color: Theme.colors.textSecondary,
-    lineHeight: 18,
+    fontSize: 12,
+    color: 'rgba(255, 255, 255, 0.8)',
     marginTop: 2,
   },
   body: {
-    marginBottom: Theme.spacing.xl,
+    padding: Theme.spacing.xl,
+  },
+  avatarActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: Theme.spacing.md,
+  },
+  galleryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: Theme.colors.primaryBg,
+    borderWidth: 1,
+    borderColor: Theme.colors.primaryBorder,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: Theme.borderRadius.full,
+  },
+  galleryButtonText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Theme.colors.primaryLight,
+  },
+  removeAvatarText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Theme.colors.danger,
   },
   inputLabel: {
     fontSize: 11,
@@ -315,18 +359,10 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    height: 48,
+    height: 46,
     color: Theme.colors.text,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '600',
-  },
-  multilineWrapper: {
-    paddingVertical: Theme.spacing.sm,
-  },
-  multilineInput: {
-    height: 72,
-    fontWeight: '400',
-    fontSize: 14,
   },
   clearBtn: {
     padding: 4,
@@ -335,40 +371,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    marginTop: 6,
+    marginTop: 8,
   },
   errorText: {
     fontSize: 12,
     color: Theme.colors.danger,
   },
-  securityPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: Theme.colors.successBg,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: Theme.borderRadius.sm,
-    marginTop: Theme.spacing.md,
-    borderWidth: 1,
-    borderColor: Theme.colors.successBorder,
-  },
-  securityText: {
-    fontSize: 12,
-    color: Theme.colors.success,
-    flex: 1,
-    lineHeight: 16,
-  },
   actions: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'flex-end',
+    alignItems: 'center',
     gap: Theme.spacing.md,
+    marginTop: Theme.spacing.xl,
   },
   cancelButton: {
-    paddingVertical: 12,
+    paddingVertical: 10,
     paddingHorizontal: Theme.spacing.lg,
-    borderRadius: Theme.borderRadius.md,
+    borderRadius: Theme.borderRadius.full,
   },
   cancelText: {
     fontSize: 15,
@@ -379,13 +398,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: Theme.colors.primary,
+    backgroundColor: Theme.colors.accent,
     paddingVertical: 12,
     paddingHorizontal: Theme.spacing.xl,
-    borderRadius: Theme.borderRadius.md,
+    borderRadius: Theme.borderRadius.full,
   },
   createButtonDisabled: {
-    opacity: 0.5,
+    opacity: 0.45,
   },
   createText: {
     fontSize: 15,

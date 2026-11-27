@@ -1,18 +1,10 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { Stack } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ProfileProvider } from '../context/ProfileContext';
 import { Theme } from '../constants/theme';
 
-SplashScreen.preventAutoHideAsync();
-
 export default function RootLayout() {
-  useEffect(() => {
-    // Hide splash screen after initialization
-    SplashScreen.hideAsync().catch(() => {});
-  }, []);
-
   return (
     <SafeAreaProvider>
       <ProfileProvider>
@@ -35,4 +27,3 @@ export default function RootLayout() {
     </SafeAreaProvider>
   );
 }
-

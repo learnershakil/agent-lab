@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
+  Image,
   StyleSheet,
   TouchableOpacity,
   BackHandler,
@@ -24,17 +25,33 @@ import {
   CompatibilityErrorEvent,
 } from '../../../modules/multi-profile-webview';
 import { Theme, getAvatarColor } from '../../constants/theme';
-import { ALLOWED_MUSE_DOMAINS, ALLOWED_OAUTH_PROVIDERS } from '../../utils/security';
+import {
+  ALLOWED_MUSE_DOMAINS,
+  ALLOWED_OAUTH_PROVIDERS,
+  extractAllowedHostsForUrl,
+} from '../../utils/security';
 
 export default function BrowserScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { profiles, setActiveProfileById } = useProfiles();
+  const { profiles, settings, setActiveProfileById } = useProfiles();
+
+  const targetUrl = settings.defaultUrl;
+  const targetHosts = useMemo(() => extractAllowedHostsForUrl(targetUrl), [targetUrl]);
+  const displayDomain = targetHosts[0] || 'agent';
+
+  const allowedDomains = useMemo(
+    () =>
+      settings.strictSandbox
+        ? [...targetHosts, ...ALLOWED_MUSE_DOMAINS, ...ALLOWED_OAUTH_PROVIDERS]
+        : ['*'],
+    [settings.strictSandbox, targetHosts]
+  );
 
   const webviewRef = useRef<MultiProfileWebviewRef>(null);
   const [navState, setNavState] = useState<NavigationState>({
-    url: 'https://muse.ai',
-    title: 'Muse.ai',
+    url: targetUrl,
+    title: displayDomain,
     canGoBack: false,
     canGoForward: false,
     loading: true,
@@ -58,15 +75,10 @@ export default function BrowserScreen() {
   }, [router]);
 
   useEffect(() => {
-    if (id) {
-      setActiveProfileById(id);
-    }
-    return () => {
-      setActiveProfileById(null);
-    };
+    if (id) setActiveProfileById(id);
+    return () => setActiveProfileById(null);
   }, [id, setActiveProfileById]);
 
-  // Handle hardware back on Android
   useEffect(() => {
     const onBackPress = () => {
       if (navState.canGoBack) {
@@ -89,10 +101,6 @@ export default function BrowserScreen() {
     webviewRef.current?.reload();
   };
 
-  const onNavigationStateChange = (event: { nativeEvent: NavigationState }) => {
-    setNavState(event.nativeEvent);
-  };
-
   const onLoadingProgress = (event: { nativeEvent: LoadingProgressEvent }) => {
     const p = event.nativeEvent.progress;
     setLoadingProgress(p);
@@ -103,22 +111,12 @@ export default function BrowserScreen() {
     }).start();
   };
 
-  const onError = (event: { nativeEvent: WebViewErrorEvent }) => {
-    setErrorInfo(event.nativeEvent);
-  };
-
   const onBlockedUrl = (event: { nativeEvent: BlockedUrlEvent }) => {
     if (Platform.OS !== 'web') {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
     }
     setBlockedNotification(event.nativeEvent.reason);
-    setTimeout(() => {
-      setBlockedNotification(null);
-    }, 4500);
-  };
-
-  const onCompatibilityError = (event: { nativeEvent: CompatibilityErrorEvent }) => {
-    setCompatibilityError(event.nativeEvent.message);
+    setTimeout(() => setBlockedNotification(null), 4500);
   };
 
   if (!profile) {
@@ -127,7 +125,7 @@ export default function BrowserScreen() {
         <View style={styles.errorContainer}>
           <Ionicons name="alert-circle-outline" size={48} color={Theme.colors.danger} />
           <Text style={styles.errorTitle}>Profile Not Found</Text>
-          <Text style={styles.errorDesc}>The requested profile could not be located in local storage.</Text>
+          <Text style={styles.errorDesc}>The requested agent profile could not be located.</Text>
           <TouchableOpacity style={styles.primaryButton} onPress={() => router.replace('/')}>
             <Text style={styles.primaryButtonText}>Return to Dashboard</Text>
           </TouchableOpacity>
@@ -137,7 +135,6 @@ export default function BrowserScreen() {
   }
 
   const avatar = getAvatarColor(profile.id);
-
   const progressInterpolation = progressAnim.interpolate({
     inputRange: [0, 1],
     outputRange: ['0%', '100%'],
@@ -149,43 +146,44 @@ export default function BrowserScreen() {
 
       {/* Top Header Bar */}
       <View style={styles.header}>
-        {/* Back Button */}
         <TouchableOpacity
           style={styles.iconButton}
           onPress={handleBackToDashboard}
           accessibilityRole="button"
-          accessibilityLabel="Back to Profile Dashboard"
+          accessibilityLabel="Back to Dashboard"
         >
           <Ionicons name="chevron-back" size={24} color={Theme.colors.text} />
         </TouchableOpacity>
 
-        {/* Profile Info */}
         <View style={styles.profileHeader}>
-          <View style={[styles.avatarBadge, { backgroundColor: avatar.bg, borderColor: avatar.border }]}>
-            <Text style={[styles.avatarText, { color: avatar.text }]}>
-              {profile.name.slice(0, 1).toUpperCase()}
-            </Text>
-          </View>
+          {profile.avatarUri ? (
+            <Image source={{ uri: profile.avatarUri }} style={styles.avatarImage} />
+          ) : (
+            <View style={[styles.avatarBadge, { backgroundColor: avatar.bg, borderColor: avatar.border }]}>
+              <Text style={[styles.avatarText, { color: avatar.text }]}>
+                {profile.name.slice(0, 1).toUpperCase()}
+              </Text>
+            </View>
+          )}
           <View style={styles.titleColumn}>
             <Text style={styles.profileTitle} numberOfLines={1}>
               {profile.name}
             </Text>
             <View style={styles.domainRow}>
-              <Ionicons name="lock-closed" size={10} color={Theme.colors.success} />
-              <Text style={styles.domainText}>muse.ai</Text>
-              <Text style={styles.dot}>•</Text>
-              <Text style={styles.isolationText}>Isolated Storage</Text>
+              <Ionicons name="lock-closed" size={10} color={Theme.colors.primaryLight} />
+              <Text style={styles.domainText} numberOfLines={1}>
+                {displayDomain}
+              </Text>
             </View>
           </View>
         </View>
 
-        {/* Controls */}
         <View style={styles.rightControls}>
           <TouchableOpacity
             style={styles.iconButton}
             onPress={handleReload}
             accessibilityRole="button"
-            accessibilityLabel="Refresh Muse.ai"
+            accessibilityLabel="Reload"
           >
             <Ionicons name="reload" size={18} color={Theme.colors.textSecondary} />
           </TouchableOpacity>
@@ -201,17 +199,10 @@ export default function BrowserScreen() {
         </View>
       </View>
 
-      {/* Thin Animated Progress Bar */}
+      {/* Animated Progress Bar */}
       {loadingProgress > 0 && loadingProgress < 1 && (
         <View style={styles.progressTrack}>
-          <Animated.View
-            style={[
-              styles.progressBar,
-              {
-                width: progressInterpolation,
-              },
-            ]}
-          />
+          <Animated.View style={[styles.progressBar, { width: progressInterpolation }]} />
         </View>
       )}
 
@@ -236,7 +227,9 @@ export default function BrowserScreen() {
           </View>
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Security Policy:</Text>
-            <Text style={[styles.infoValue, { color: Theme.colors.success }]}>Strict Muse.ai Sandbox</Text>
+            <Text style={[styles.infoValue, { color: Theme.colors.primaryLight }]}>
+              {settings.strictSandbox ? 'Strict agent sandbox' : 'Open Sandbox'}
+            </Text>
           </View>
         </View>
       )}
@@ -257,7 +250,7 @@ export default function BrowserScreen() {
             <Ionicons name="cloud-offline-outline" size={40} color={Theme.colors.warning} />
             <Text style={styles.cardErrorTitle}>Failed to Load Page</Text>
             <Text style={styles.cardErrorDesc}>
-              {errorInfo.description || 'Could not connect to Muse.ai. Please check your internet connection.'}
+              {errorInfo.description || `Could not connect to ${displayDomain}. Check your internet connection.`}
             </Text>
             <TouchableOpacity style={styles.primaryButton} onPress={handleReload}>
               <Ionicons name="reload" size={16} color={Theme.colors.background} />
@@ -268,13 +261,17 @@ export default function BrowserScreen() {
           <MultiProfileWebviewView
             ref={webviewRef}
             profileName={profile.nativeStorageId}
-            url="https://muse.ai"
-            allowedDomains={[...ALLOWED_MUSE_DOMAINS, ...ALLOWED_OAUTH_PROVIDERS]}
-            onNavigationStateChange={onNavigationStateChange}
+            url={targetUrl}
+            allowedDomains={allowedDomains}
+            onNavigationStateChange={(e: { nativeEvent: NavigationState }) =>
+              setNavState(e.nativeEvent)
+            }
             onLoadingProgress={onLoadingProgress}
-            onError={onError}
+            onError={(e: { nativeEvent: WebViewErrorEvent }) => setErrorInfo(e.nativeEvent)}
             onBlockedUrl={onBlockedUrl}
-            onCompatibilityError={onCompatibilityError}
+            onCompatibilityError={(e: { nativeEvent: CompatibilityErrorEvent }) =>
+              setCompatibilityError(e.nativeEvent.message)
+            }
             style={styles.webview}
           />
         )}
@@ -320,6 +317,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: Theme.spacing.sm,
   },
+  avatarImage: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Theme.colors.primaryBorder,
+    marginRight: Theme.spacing.sm,
+  },
   avatarText: {
     fontSize: 13,
     fontWeight: '800',
@@ -343,15 +348,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: Theme.colors.textSecondary,
   },
-  dot: {
-    fontSize: 10,
-    color: Theme.colors.textMuted,
-  },
-  isolationText: {
-    fontSize: 11,
-    color: Theme.colors.success,
-    fontWeight: '500',
-  },
   rightControls: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -359,7 +355,7 @@ const styles = StyleSheet.create({
   },
   progressTrack: {
     height: 2.5,
-    backgroundColor: 'rgba(56, 189, 248, 0.1)',
+    backgroundColor: Theme.colors.primaryBg,
     width: '100%',
     overflow: 'hidden',
   },
@@ -407,7 +403,7 @@ const styles = StyleSheet.create({
   },
   webviewContainer: {
     flex: 1,
-    backgroundColor: '#0B0F17',
+    backgroundColor: Theme.colors.background,
   },
   webview: {
     flex: 1,
@@ -456,10 +452,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: Theme.colors.primary,
+    backgroundColor: Theme.colors.accent,
     paddingVertical: 12,
     paddingHorizontal: Theme.spacing.xl,
-    borderRadius: Theme.borderRadius.md,
+    borderRadius: Theme.borderRadius.full,
   },
   primaryButtonText: {
     fontSize: 14,

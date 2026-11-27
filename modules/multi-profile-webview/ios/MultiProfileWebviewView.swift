@@ -109,6 +109,9 @@ class MultiProfileWebviewView: ExpoView, WKNavigationDelegate, WKUIDelegate {
   }
 
   private func isDomainAllowed(host: String) -> Bool {
+    if allowedDomains.contains("*") {
+      return true
+    }
     let lower = host.lowercased()
     for domain in allowedDomains {
       let d = domain.lowercased()
@@ -159,7 +162,7 @@ class MultiProfileWebviewView: ExpoView, WKNavigationDelegate, WKUIDelegate {
       onBlockedUrl([
         "url": url.absoluteString,
         "host": host,
-        "reason": "Domain \(host) is blocked. Agents Lab is restricted to Muse.ai."
+        "reason": "Domain \(host) is not permitted under Strict agent sandbox."
       ])
       decisionHandler(.cancel)
     }

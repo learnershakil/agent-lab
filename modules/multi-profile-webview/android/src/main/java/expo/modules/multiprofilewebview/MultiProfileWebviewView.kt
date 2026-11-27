@@ -199,7 +199,7 @@ class MultiProfileWebviewView(context: Context, appContext: AppContext) : ExpoVi
                 onBlockedUrl(mapOf(
                     "url" to uri.toString(),
                     "host" to host,
-                    "reason" to "Domain $host is not permitted. Agents Lab is restricted to Muse.ai."
+                    "reason" to "Domain $host is not permitted under Strict agent sandbox."
                 ))
                 return true // Cancel navigation
             }
@@ -241,6 +241,9 @@ class MultiProfileWebviewView(context: Context, appContext: AppContext) : ExpoVi
     }
 
     private fun isDomainAllowed(host: String): Boolean {
+        if ("*" in allowedDomains) {
+            return true
+        }
         // Direct match with allowed domains
         for (domain in allowedDomains) {
             val d = domain.lowercase()

@@ -15,6 +15,7 @@ import { Header } from '../components/Header';
 import { ProfileCard } from '../components/ProfileCard';
 import { CreateProfileModal } from '../components/CreateProfileModal';
 import { ProfileManagementModal } from '../components/ProfileManagementModal';
+import { AppSettingsModal } from '../components/AppSettingsModal';
 import { EmptyState } from '../components/EmptyState';
 import { CompatibilityNotice } from '../components/CompatibilityNotice';
 import { AgentProfile } from '../types/profile';
@@ -24,18 +25,21 @@ export default function DashboardScreen() {
   const router = useRouter();
   const {
     profiles,
+    settings,
     loading,
     error,
     isolationStatus,
     createProfile,
-    renameProfile,
     updateProfileDetails,
+    updateSettings,
     deleteProfile,
     clearProfileData,
+    clearAllSessions,
     refreshProfiles,
   } = useProfiles();
 
   const [createModalVisible, setCreateModalVisible] = useState(false);
+  const [settingsModalVisible, setSettingsModalVisible] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState<AgentProfile | null>(null);
   const [managementModalVisible, setManagementModalVisible] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -55,16 +59,15 @@ export default function DashboardScreen() {
   const handleCreateProfile = async (
     name: string,
     shortDescription?: string,
-    description?: string
+    avatarUri?: string
   ) => {
-    const created = await createProfile(name, shortDescription, description);
-    // Automatically open Muse.ai inside the created profile
+    const created = await createProfile(name, shortDescription, avatarUri);
     handleOpenProfile(created);
   };
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await refreshProfiles();
+    refreshProfiles();
     setRefreshing(false);
   };
 
@@ -74,8 +77,9 @@ export default function DashboardScreen() {
 
       <Header
         profileCount={profiles.length}
+        appIconUri={settings.appIconUri}
         onAddPress={() => setCreateModalVisible(true)}
-        isIsolatedSupported={isolationStatus?.supported ?? true}
+        onOpenSettings={() => setSettingsModalVisible(true)}
       />
 
       {isolationStatus && !isolationStatus.supported && (
@@ -90,7 +94,7 @@ export default function DashboardScreen() {
       {loading && profiles.length === 0 ? (
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={Theme.colors.primary} />
-          <Text style={styles.loadingText}>Initializing Isolated Profiles...</Text>
+          <Text style={styles.loadingText}>Initializing Agent Profiles...</Text>
         </View>
       ) : error ? (
         <View style={styles.centerContainer}>
@@ -122,7 +126,6 @@ export default function DashboardScreen() {
         />
       )}
 
-      {/* Creation Modal */}
       <CreateProfileModal
         visible={createModalVisible}
         onClose={() => setCreateModalVisible(false)}
@@ -130,7 +133,6 @@ export default function DashboardScreen() {
         suggestedIndex={profiles.length + 1}
       />
 
-      {/* Management Action Sheet (Rename, Edit Details, Clear Data, Delete) */}
       <ProfileManagementModal
         profile={selectedProfile}
         visible={managementModalVisible}
@@ -138,10 +140,18 @@ export default function DashboardScreen() {
           setManagementModalVisible(false);
           setSelectedProfile(null);
         }}
-        onRename={renameProfile}
         onUpdateDetails={updateProfileDetails}
         onClearData={clearProfileData}
         onDelete={deleteProfile}
+      />
+
+      <AppSettingsModal
+        visible={settingsModalVisible}
+        settings={settings}
+        profileCount={profiles.length}
+        onClose={() => setSettingsModalVisible(false)}
+        onSave={updateSettings}
+        onClearAllSessions={clearAllSessions}
       />
     </SafeAreaView>
   );

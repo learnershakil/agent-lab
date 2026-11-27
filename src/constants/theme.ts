@@ -2,33 +2,41 @@ import { Platform } from 'react-native';
 
 export const Theme = {
   colors: {
-    background: '#090D16',
-    surface: '#111827',
-    surfaceElevated: '#1A2333',
-    surfaceBorder: '#233047',
-    surfaceBorderActive: '#38BDF8',
+    background: '#0A0A0D',
+    surface: '#141418',
+    surfaceElevated: '#1E1A18',
+    surfaceBorder: '#2C221E',
+    surfaceBorderActive: '#F97316',
 
-    primary: '#38BDF8',
-    primaryHover: '#0EA5E9',
-    accent: '#818CF8',
+    primary: '#F97316',
+    primaryHover: '#EA580C',
+    primaryLight: '#FB923C',
+    primaryBg: 'rgba(249, 115, 22, 0.14)',
+    primaryBorder: 'rgba(249, 115, 22, 0.35)',
+    accent: '#FFFFFF',
 
-    text: '#F8FAFC',
-    textSecondary: '#94A3B8',
-    textMuted: '#64748B',
+    text: '#FFFFFF',
+    textSecondary: '#A1A1AA',
+    textMuted: '#71717A',
 
-    success: '#10B981',
-    successBg: 'rgba(16, 185, 129, 0.12)',
-    successBorder: 'rgba(16, 185, 129, 0.3)',
+    success: '#22C55E',
+    successBg: 'rgba(34, 197, 94, 0.14)',
+    successBorder: 'rgba(34, 197, 94, 0.35)',
 
     danger: '#EF4444',
-    dangerBg: 'rgba(239, 68, 68, 0.12)',
-    dangerBorder: 'rgba(239, 68, 68, 0.3)',
+    dangerBg: 'rgba(239, 68, 68, 0.14)',
+    dangerBorder: 'rgba(239, 68, 68, 0.35)',
 
     warning: '#F59E0B',
-    warningBg: 'rgba(245, 158, 11, 0.12)',
-    warningBorder: 'rgba(245, 158, 11, 0.3)',
+    warningBg: 'rgba(245, 158, 11, 0.14)',
+    warningBorder: 'rgba(245, 158, 11, 0.35)',
 
-    overlay: 'rgba(0, 0, 0, 0.75)',
+    overlay: 'rgba(0, 0, 0, 0.8)',
+  },
+  gradients: {
+    hero: ['#0D0605', '#5C1B09', '#BD3D0E', '#EA580C'] as const,
+    banner: ['#1A0B07', '#7C260D', '#EA580C'] as const,
+    button: ['#FB923C', '#EA580C'] as const,
   },
   borderRadius: {
     xs: 4,
@@ -60,13 +68,11 @@ export const Theme = {
 };
 
 export const AVATAR_COLORS = [
-  { bg: 'rgba(56, 189, 248, 0.15)', text: '#38BDF8', border: 'rgba(56, 189, 248, 0.4)' },
-  { bg: 'rgba(129, 140, 248, 0.15)', text: '#818CF8', border: 'rgba(129, 140, 248, 0.4)' },
-  { bg: 'rgba(52, 211, 153, 0.15)', text: '#34D399', border: 'rgba(52, 211, 153, 0.4)' },
-  { bg: 'rgba(251, 191, 36, 0.15)', text: '#FBBF24', border: 'rgba(251, 191, 36, 0.4)' },
-  { bg: 'rgba(244, 114, 182, 0.15)', text: '#F472B6', border: 'rgba(244, 114, 182, 0.4)' },
-  { bg: 'rgba(167, 139, 250, 0.15)', text: '#A78BFA', border: 'rgba(167, 139, 250, 0.4)' },
-  { bg: 'rgba(45, 212, 191, 0.15)', text: '#2DD4BF', border: 'rgba(45, 212, 191, 0.4)' },
+  { bg: 'rgba(249, 115, 22, 0.18)', text: '#FB923C', border: 'rgba(249, 115, 22, 0.45)' },
+  { bg: 'rgba(234, 88, 12, 0.18)', text: '#FDBA74', border: 'rgba(234, 88, 12, 0.45)' },
+  { bg: 'rgba(245, 158, 11, 0.18)', text: '#FCD34D', border: 'rgba(245, 158, 11, 0.45)' },
+  { bg: 'rgba(239, 68, 68, 0.16)', text: '#FCA5A5', border: 'rgba(239, 68, 68, 0.4)' },
+  { bg: 'rgba(255, 255, 255, 0.1)', text: '#F4F4F5', border: 'rgba(255, 255, 255, 0.25)' },
 ];
 
 export function getAvatarColor(id: string) {
@@ -75,6 +81,5 @@ export function getAvatarColor(id: string) {
     hash = (hash << 5) - hash + id.charCodeAt(i);
     hash |= 0;
   }
-  const index = Math.abs(hash) % AVATAR_COLORS.length;
-  return AVATAR_COLORS[index];
+  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
 }

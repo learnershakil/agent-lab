@@ -1,16 +1,16 @@
-import React, { useRef, useState, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
+  Image,
   StyleSheet,
   TouchableWithoutFeedback,
   Animated,
-  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
 import { AgentProfile } from '../types/profile';
 import { Theme, getAvatarColor } from '../constants/theme';
+import { useLongPressTimer } from '../hooks/useLongPressTimer';
 
 interface ProfileCardProps {
   profile: AgentProfile;
@@ -18,110 +18,28 @@ interface ProfileCardProps {
   onOpenActions: (profile: AgentProfile) => void;
 }
 
+function formatLastActive(lastOpenedAt?: number): string {
+  if (!lastOpenedAt) return 'Ready';
+  const mins = Math.floor(Math.max(0, Date.now() - lastOpenedAt) / 60000);
+  if (mins < 1) return 'Active just now';
+  if (mins < 60) return `Active ${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `Active ${hours}h ago`;
+  return `Active ${Math.floor(hours / 24)}d ago`;
+}
+
 export const ProfileCard: React.FC<ProfileCardProps> = ({
   profile,
   onPress,
   onOpenActions,
 }) => {
-  const [isPressing, setIsPressing] = useState(false);
-  const [progressAnim] = useState(() => new Animated.Value(0));
-  const [scaleAnim] = useState(() => new Animated.Value(1));
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const hapticIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const startTimeRef = useRef<number>(0);
-  const triggeredRef = useRef<boolean>(false);
+  const { isPressing, scaleAnim, progressWidth, onPressIn, onPressOut } = useLongPressTimer({
+    durationMs: 3000,
+    onShortPress: () => onPress(profile),
+    onLongPressComplete: () => onOpenActions(profile),
+  });
 
   const avatar = useMemo(() => getAvatarColor(profile.id), [profile.id]);
-
-  const startLongPress = () => {
-    triggeredRef.current = false;
-    startTimeRef.current = Date.now();
-    setIsPressing(true);
-
-    if (Platform.OS !== 'web') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    }
-
-    Animated.spring(scaleAnim, {
-      toValue: 0.98,
-      useNativeDriver: true,
-    }).start();
-
-    progressAnim.setValue(0);
-    Animated.timing(progressAnim, {
-      toValue: 1,
-      duration: 3000,
-      useNativeDriver: false,
-    }).start();
-
-    hapticIntervalRef.current = setInterval(() => {
-      if (Platform.OS !== 'web') {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      }
-    }, 750);
-
-    timerRef.current = setTimeout(() => {
-      triggeredRef.current = true;
-      cleanupTimers();
-
-      if (Platform.OS !== 'web') {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      }
-
-      Animated.spring(scaleAnim, {
-        toValue: 1,
-        useNativeDriver: true,
-      }).start();
-
-      setIsPressing(false);
-      onOpenActions(profile);
-    }, 3000);
-  };
-
-  const cancelLongPress = () => {
-    const elapsed = Date.now() - startTimeRef.current;
-    cleanupTimers();
-
-    Animated.spring(scaleAnim, {
-      toValue: 1,
-      useNativeDriver: true,
-    }).start();
-
-    Animated.timing(progressAnim, {
-      toValue: 0,
-      duration: 150,
-      useNativeDriver: false,
-    }).start();
-
-    setIsPressing(false);
-
-    if (!triggeredRef.current && elapsed < 600) {
-      if (Platform.OS !== 'web') {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      }
-      onPress(profile);
-    }
-  };
-
-  const cleanupTimers = () => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    if (hapticIntervalRef.current) {
-      clearInterval(hapticIntervalRef.current);
-      hapticIntervalRef.current = null;
-    }
-  };
-
-  const progressWidth = useMemo(
-    () =>
-      progressAnim.interpolate({
-        inputRange: [0, 1],
-        outputRange: ['0%', '100%'],
-      }),
-    [progressAnim]
-  );
 
   const initials = useMemo(() => {
     const words = profile.name.trim().split(/\s+/);
@@ -129,24 +47,17 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
     return (words[0][0] + words[1][0]).toUpperCase();
   }, [profile.name]);
 
-  const lastActiveText = useMemo(() => {
-    if (!profile.lastOpenedAt) return 'Never opened';
-    const mins = Math.floor(Math.max(0, Date.now() - profile.lastOpenedAt) / 60000);
-    if (mins < 1) return 'Active just now';
-    if (mins < 60) return `Active ${mins}m ago`;
-    const hours = Math.floor(mins / 60);
-    if (hours < 24) return `Active ${hours}h ago`;
-    const days = Math.floor(hours / 24);
-    return `Active ${days}d ago`;
-  }, [profile.lastOpenedAt]);
+  const subtitleText = profile.shortDescription?.trim()
+    ? profile.shortDescription.trim()
+    : formatLastActive(profile.lastOpenedAt);
 
   return (
     <Animated.View style={[styles.container, { transform: [{ scale: scaleAnim }] }]}>
       <TouchableWithoutFeedback
-        onPressIn={startLongPress}
-        onPressOut={cancelLongPress}
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
         accessibilityRole="button"
-        accessibilityLabel={`Profile ${profile.name}. Hold 3 seconds to manage.`}
+        accessibilityLabel={`Agent ${profile.name}. Tap to open, hold 3 seconds to manage.`}
       >
         <View style={[styles.card, isPressing && styles.cardActive]}>
           {isPressing && (
@@ -154,39 +65,27 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
           )}
 
           <View style={styles.contentRow}>
-            <View style={[styles.avatar, { backgroundColor: avatar.bg, borderColor: avatar.border }]}>
-              <Text style={[styles.avatarText, { color: avatar.text }]}>
-                {initials}
-              </Text>
-            </View>
+            {profile.avatarUri ? (
+              <Image source={{ uri: profile.avatarUri }} style={styles.avatarImage} />
+            ) : (
+              <View style={[styles.avatar, { backgroundColor: avatar.bg, borderColor: avatar.border }]}>
+                <Text style={[styles.avatarText, { color: avatar.text }]}>{initials}</Text>
+              </View>
+            )}
 
             <View style={styles.info}>
-              <View style={styles.nameRow}>
-                <Text style={styles.name} numberOfLines={1}>
-                  {profile.name}
-                </Text>
-              </View>
-
-              {profile.shortDescription && profile.shortDescription.trim() ? (
-                <Text style={styles.shortDescriptionText} numberOfLines={1}>
-                  {profile.shortDescription.trim()}
-                </Text>
-              ) : (
-                <View style={styles.metaRow}>
-                  <View style={styles.servicePill}>
-                    <Ionicons name="lock-closed" size={10} color={Theme.colors.primary} />
-                    <Text style={styles.serviceText}>Muse.ai</Text>
-                  </View>
-                  <Text style={styles.dot}>•</Text>
-                  <Text style={styles.lastActiveText}>{lastActiveText}</Text>
-                </View>
-              )}
+              <Text style={styles.name} numberOfLines={1}>
+                {profile.name}
+              </Text>
+              <Text style={styles.subtitle} numberOfLines={1} ellipsizeMode="tail">
+                {subtitleText}
+              </Text>
             </View>
           </View>
 
           {isPressing && (
             <View style={styles.holdBanner}>
-              <Ionicons name="timer-outline" size={12} color={Theme.colors.primary} />
+              <Ionicons name="timer-outline" size={12} color={Theme.colors.primaryLight} />
               <Text style={styles.holdBannerText}>Holding 3s for actions...</Text>
             </View>
           )}
@@ -208,10 +107,6 @@ const styles = StyleSheet.create({
     borderColor: Theme.colors.surfaceBorder,
     overflow: 'hidden',
     position: 'relative',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
     elevation: 2,
   },
   cardActive: {
@@ -223,7 +118,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     bottom: 0,
-    backgroundColor: 'rgba(56, 189, 248, 0.15)',
+    backgroundColor: 'rgba(249, 115, 22, 0.16)',
     borderRightWidth: 2,
     borderRightColor: Theme.colors.primary,
   },
@@ -241,6 +136,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: Theme.spacing.md,
   },
+  avatarImage: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 1.5,
+    borderColor: Theme.colors.primaryBorder,
+    marginRight: Theme.spacing.md,
+  },
   avatarText: {
     fontSize: 16,
     fontWeight: '800',
@@ -249,49 +152,17 @@ const styles = StyleSheet.create({
   info: {
     flex: 1,
   },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
   name: {
     fontSize: 17,
     fontWeight: '700',
     color: Theme.colors.text,
     letterSpacing: -0.2,
   },
-  shortDescriptionText: {
+  subtitle: {
     fontSize: 13,
     color: Theme.colors.textSecondary,
     marginTop: 3,
     fontWeight: '500',
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  servicePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(56, 189, 248, 0.1)',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: Theme.borderRadius.xs,
-  },
-  serviceText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: Theme.colors.primary,
-  },
-  dot: {
-    color: Theme.colors.textMuted,
-    fontSize: 12,
-    marginHorizontal: 6,
-  },
-  lastActiveText: {
-    fontSize: 12,
-    color: Theme.colors.textMuted,
   },
   holdBanner: {
     flexDirection: 'row',
@@ -299,13 +170,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 4,
-    backgroundColor: 'rgba(56, 189, 248, 0.1)',
+    backgroundColor: Theme.colors.primaryBg,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(56, 189, 248, 0.2)',
+    borderTopColor: Theme.colors.primaryBorder,
   },
   holdBannerText: {
     fontSize: 11,
     fontWeight: '600',
-    color: Theme.colors.primary,
+    color: Theme.colors.primaryLight,
   },
 });
